@@ -22,14 +22,40 @@ export function formatKrw(value: number): string {
 
 /**
  * 콤마가 포함된 문자열을 숫자로 안전하게 변환.
- * 파싱 불가 시 0을 반환.
+ * 숫자·소수점·콤마(및 선행 부호)만 허용하고 그 외 문자는 무시(제거)한다.
+ * 파싱 불가·빈 값이면 0을 반환.
  */
 export function parseNumericInput(value: string): number {
-  const cleaned = value.replace(/,/g, '');
-  if (cleaned === '') return 0;
+  const withoutCommas = value.replace(/,/g, '');
+  const negative = /^\s*-/.test(withoutCommas);
+  // 숫자·소수점만 남김 (문자·특수문자 무시)
+  let cleaned = withoutCommas.replace(/[^\d.]/g, '');
+  const firstDot = cleaned.indexOf('.');
+  if (firstDot !== -1) {
+    cleaned =
+      cleaned.slice(0, firstDot + 1) + cleaned.slice(firstDot + 1).replace(/\./g, '');
+  }
+  if (cleaned === '' || cleaned === '.') return 0;
   const parsed = Number(cleaned);
-  return isNaN(parsed) ? 0 : parsed;
+  if (!Number.isFinite(parsed)) return 0;
+  return negative ? -parsed : parsed;
 }
+
+/**
+ * 값을 [min, max] 범위로 제한 (우대율 0~100 등).
+ */
+export function clampNumber(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.min(max, Math.max(min, value));
+}
+
+/**
+ * 매매기준율(또는 전신환매도율)과 외화 금액이 계산 가능한 양수인지.
+ */
+export function hasValidRateAndAmount(rate: number, amount: number): boolean {
+  return rate > 0 && amount > 0;
+}
+
 
 // ─── 테마 유틸리티 ─────────────────────────────────────────────
 

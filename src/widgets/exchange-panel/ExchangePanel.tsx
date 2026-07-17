@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { useExchangeCalculator } from '../../features/calculate-exchange';
 import type { AddTransactionInput } from '../../features/add-transaction';
 import { CURRENCIES } from '../../entities/currency';
-import { formatKrw, parseNumericInput } from '../../shared/lib';
+import {
+  clampNumber,
+  formatKrw,
+  hasValidRateAndAmount,
+  parseNumericInput,
+} from '../../shared/lib';
 import { Button, Input, Select } from '../../shared/ui';
 import type { SelectOption } from '../../shared/ui';
 
@@ -20,12 +25,15 @@ const CURRENCY_OPTIONS: SelectOption[] = CURRENCIES.map((c) => ({
   label: c.label,
 }));
 
+const INVALID_INPUT_MESSAGE = '매매기준율과 금액을 올바르게 입력해주세요';
+
 export function ExchangePanel({ onAddTransaction }: ExchangePanelProps) {
   const calc = useExchangeCalculator();
   const [clientName, setClientName] = useState('');
   const [memo, setMemo] = useState('');
 
-  const hasResult = calc.result.appliedRate > 0 && calc.result.krwAmount > 0;
+  const inputsValid = hasValidRateAndAmount(calc.baseRate, calc.foreignAmount);
+  const hasResult = inputsValid && calc.result.appliedRate > 0 && calc.result.krwAmount > 0;
   const canSubmit = hasResult && clientName.trim().length > 0;
 
   function handleAddTransaction() {
@@ -39,6 +47,7 @@ export function ExchangePanel({ onAddTransaction }: ExchangePanelProps) {
       isBuy: calc.isBuy,
       memo: memo.trim() || undefined,
     });
+    calc.reset();
     setClientName('');
     setMemo('');
   }
@@ -90,9 +99,8 @@ export function ExchangePanel({ onAddTransaction }: ExchangePanelProps) {
           </div>
           <Input
             id="baseRate"
-            type="number"
-            min="0"
-            step="0.01"
+            type="text"
+            inputMode="decimal"
             placeholder="예) 1300.00  (직접 입력하거나 위 버튼으로 자동 완성)"
             value={calc.baseRate === 0 ? '' : String(calc.baseRate)}
             onChange={(e) => calc.setBaseRate(parseNumericInput(e.target.value))}
@@ -107,20 +115,26 @@ export function ExchangePanel({ onAddTransaction }: ExchangePanelProps) {
           <Input
             id="discountRate"
             label="우대율 (%)"
-            type="number"
-            min="0"
-            max="100"
-            step="1"
+            type="text"
+            inputMode="decimal"
             placeholder="0 ~ 100"
-            value={calc.discountRatePercent === 0 ? '' : String(calc.discountRatePercent)}
-            onChange={(e) => calc.setDiscountRatePercent(parseNumericInput(e.target.value))}
+            value={calc.discountRatePercent === null ? '' : String(calc.discountRatePercent)}
+            onChange={(e) => {
+              const raw = e.target.value;
+              if (raw.trim() === '') {
+                calc.setDiscountRatePercent(null);
+                return;
+              }
+              calc.setDiscountRatePercent(
+                clampNumber(parseNumericInput(raw), 0, 100),
+              );
+            }}
           />
           <Input
             id="foreignAmount"
             label="환전금액 (외화)"
-            type="number"
-            min="0"
-            step="1"
+            type="text"
+            inputMode="decimal"
             placeholder="예) 10000"
             value={calc.foreignAmount === 0 ? '' : String(calc.foreignAmount)}
             onChange={(e) => calc.setForeignAmount(parseNumericInput(e.target.value))}
@@ -139,30 +153,26 @@ export function ExchangePanel({ onAddTransaction }: ExchangePanelProps) {
           <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide mb-3">
             계산 결과
           </p>
-          <div className="flex items-end justify-between">
-            <div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">적용환율</p>
-              <p
-                className={[
-                  'text-xl font-bold',
-                  hasResult ? 'text-blue-700 dark:text-blue-300' : 'text-slate-300 dark:text-slate-600',
-                ].join(' ')}
-              >
-                {hasResult ? `${calc.result.appliedRate.toFixed(2)}원` : '—'}
-              </p>
+          {hasResult ? (
+            <div className="flex items-end justify-between">
+              <div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">적용환율</p>
+                <p className="text-xl font-bold text-blue-700 dark:text-blue-300">
+                  {`${calc.result.appliedRate.toFixed(2)}원`}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">원화금액</p>
+                <p className="text-2xl font-extrabold text-slate-800 dark:text-slate-100">
+                  {formatKrw(calc.result.krwAmount)}
+                </p>
+              </div>
             </div>
-            <div className="text-right">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">원화금액</p>
-              <p
-                className={[
-                  'text-2xl font-extrabold',
-                  hasResult ? 'text-slate-800 dark:text-slate-100' : 'text-slate-300 dark:text-slate-600',
-                ].join(' ')}
-              >
-                {hasResult ? formatKrw(calc.result.krwAmount) : '—'}
-              </p>
-            </div>
-          </div>
+          ) : (
+            <p className="text-sm text-center text-amber-700 dark:text-amber-300 py-2">
+              {INVALID_INPUT_MESSAGE}
+            </p>
+          )}
         </div>
 
         {/* 구분선 */}
@@ -195,12 +205,6 @@ export function ExchangePanel({ onAddTransaction }: ExchangePanelProps) {
         >
           거래 내역 추가
         </Button>
-
-        {!hasResult && (
-          <p className="text-center text-xs text-slate-400 dark:text-slate-500">
-            매매기준율과 환전금액을 입력하면 결과가 자동으로 계산됩니다
-          </p>
-        )}
       </div>
     </div>
   );

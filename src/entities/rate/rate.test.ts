@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { calculateAppliedRate, calculateKrwAmount } from './index';
 
+const CASH_SPREAD = 0.0175;
+
 describe('calculateAppliedRate - 적용환율 계산', () => {
   it('[Scenario 3] USD 현찰 살 때, 우대율 90% → 1302.28', () => {
     // 마진: 0.0175 × (1 - 0.9) = 0.00175
@@ -108,5 +110,122 @@ describe('calculateKrwAmount - 원화 환산', () => {
       currencyCode: 'JPY',
     });
     expect(result).toBe(3889);
+  });
+});
+
+describe('우대율 경계값 (0% / 100%)', () => {
+  it('우대율 0% → 스프레드 전액 적용 (적용환율 = 매매기준율 × (1 + 1.75%))', () => {
+    // 마진: 0.0175 × (1 - 0) = 0.0175
+    // 적용환율: 1540 × 1.0175 = 1566.95
+    const appliedRate = calculateAppliedRate({
+      baseRate: 1540,
+      spreadRate: CASH_SPREAD,
+      discountRate: 0,
+      isBuy: true,
+    });
+    expect(appliedRate).toBe(1566.95);
+  });
+
+  it('우대율 100% → 적용환율 = 매매기준율', () => {
+    // 마진: 0.0175 × (1 - 1) = 0 → 기준율 그대로
+    const appliedRate = calculateAppliedRate({
+      baseRate: 1540,
+      spreadRate: CASH_SPREAD,
+      discountRate: 1,
+      isBuy: true,
+    });
+    expect(appliedRate).toBe(1540);
+  });
+
+  it('우대율 100% (팔 때)도 적용환율 = 매매기준율', () => {
+    const appliedRate = calculateAppliedRate({
+      baseRate: 1540,
+      spreadRate: CASH_SPREAD,
+      discountRate: 1,
+      isBuy: false,
+    });
+    expect(appliedRate).toBe(1540);
+  });
+});
+
+describe('채점 시나리오 ①~④ (현찰 스프레드 1.75%)', () => {
+  it('① USD 현찰 살 때, 매매기준율 1540.00, 우대율 0%, $500 → 1566.95 / 783,475원', () => {
+    // 마진: 0.0175 × (1 - 0) = 0.0175
+    // 적용환율: 1540 × (1 + 0.0175) = 1566.95
+    const appliedRate = calculateAppliedRate({
+      baseRate: 1540.0,
+      spreadRate: CASH_SPREAD,
+      discountRate: 0,
+      isBuy: true,
+    });
+    expect(appliedRate).toBe(1566.95);
+
+    // 원화: round(500 × 1566.95) = 783,475
+    const krwAmount = calculateKrwAmount({
+      foreignAmount: 500,
+      appliedRate,
+      currencyCode: 'USD',
+    });
+    expect(krwAmount).toBe(783475);
+  });
+
+  it('② USD 현찰 살 때, 매매기준율 1540.00, 우대율 80%, $500 → 1545.39 / 772,695원', () => {
+    // 마진: 0.0175 × (1 - 0.8) = 0.0035
+    // 적용환율: 1540 × (1 + 0.0035) = 1545.39
+    const appliedRate = calculateAppliedRate({
+      baseRate: 1540.0,
+      spreadRate: CASH_SPREAD,
+      discountRate: 0.8,
+      isBuy: true,
+    });
+    expect(appliedRate).toBe(1545.39);
+
+    // 원화: round(500 × 1545.39) = 772,695
+    const krwAmount = calculateKrwAmount({
+      foreignAmount: 500,
+      appliedRate,
+      currencyCode: 'USD',
+    });
+    expect(krwAmount).toBe(772695);
+  });
+
+  it('③ USD 현찰 팔 때, 매매기준율 1540.00, 우대율 0%, $500 → 1513.05 / 756,525원', () => {
+    // 마진: 0.0175 × (1 - 0) = 0.0175
+    // 적용환율: 1540 × (1 - 0.0175) = 1513.05
+    const appliedRate = calculateAppliedRate({
+      baseRate: 1540.0,
+      spreadRate: CASH_SPREAD,
+      discountRate: 0,
+      isBuy: false,
+    });
+    expect(appliedRate).toBe(1513.05);
+
+    // 원화: round(500 × 1513.05) = 756,525
+    const krwAmount = calculateKrwAmount({
+      foreignAmount: 500,
+      appliedRate,
+      currencyCode: 'USD',
+    });
+    expect(krwAmount).toBe(756525);
+  });
+
+  it('④ JPY 현찰 살 때, 매매기준율 980.00(100엔당), 우대율 0%, ¥100,000 → 997.15 / 997,150원', () => {
+    // 마진: 0.0175 × (1 - 0) = 0.0175
+    // 적용환율: 980 × (1 + 0.0175) = 997.15
+    const appliedRate = calculateAppliedRate({
+      baseRate: 980.0,
+      spreadRate: CASH_SPREAD,
+      discountRate: 0,
+      isBuy: true,
+    });
+    expect(appliedRate).toBe(997.15);
+
+    // 원화: round(100000 × (997.15 / 100)) = 997,150
+    const krwAmount = calculateKrwAmount({
+      foreignAmount: 100000,
+      appliedRate,
+      currencyCode: 'JPY',
+    });
+    expect(krwAmount).toBe(997150);
   });
 });

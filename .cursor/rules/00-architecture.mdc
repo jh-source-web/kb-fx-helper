@@ -1,7 +1,11 @@
 ---
-description: FSD(Feature-Sliced Design) 레이어 아키텍처 및 단방향 의존성 강제 규칙
+description: FSD(Feature-Sliced Design) 레이어 아키텍처 및 단방향 의존성 강제 규칙. FSD 아키텍처 공통 규칙
 alwaysApply: true
 ---
+- 이 프로젝트는 FSD(app/pages/widgets/features/entities/shared) 구조를 따른다.
+- 상위 레이어는 자기보다 아래 레이어만 import 한다. (역방향·동일 레이어 슬라이스 간 import 금지)
+- 각 슬라이스는 index.ts(public API)로만 외부에 노출한다.
+- 새 코드는 역할에 맞는 레이어/슬라이스에 배치한다.
 
 # FSD 아키텍처 레이어 규칙
 
