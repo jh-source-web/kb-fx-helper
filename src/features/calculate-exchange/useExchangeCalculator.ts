@@ -9,11 +9,14 @@ interface ExchangeCalculatorResult {
   krwAmount: number;
 }
 
+const DEFAULT_CURRENCY_CODE = 'USD';
+
 export interface UseExchangeCalculatorReturn {
   currencyCode: string;
   baseRate: number;
   isBuy: boolean;
-  discountRatePercent: number;
+  /** null이면 미입력(빈 칸). 계산 시에는 0%와 동일하게 취급 */
+  discountRatePercent: number | null;
   foreignAmount: number;
   result: ExchangeCalculatorResult;
   /** 실시간 환율 조회 로딩 중 여부 */
@@ -23,10 +26,12 @@ export interface UseExchangeCalculatorReturn {
   setCurrencyCode: (code: string) => void;
   setBaseRate: (rate: number) => void;
   setIsBuy: (isBuy: boolean) => void;
-  setDiscountRatePercent: (percent: number) => void;
+  setDiscountRatePercent: (percent: number | null) => void;
   setForeignAmount: (amount: number) => void;
   /** Frankfurter API로 현재 통화의 실시간 환율을 조회해 baseRate에 자동 입력 */
   fetchAndSetBaseRate: () => Promise<void>;
+  /** 계산 입력값을 초기값으로 되돌림 (BUY / 기본 통화 / 금액·환율 0) */
+  reset: () => void;
 }
 
 /**
@@ -34,10 +39,10 @@ export interface UseExchangeCalculatorReturn {
  * baseRate 또는 foreignAmount가 0 이하면 결과는 { appliedRate: 0, krwAmount: 0 }.
  */
 export function useExchangeCalculator(): UseExchangeCalculatorReturn {
-  const [currencyCode, setCurrencyCodeState] = useState<string>('USD');
+  const [currencyCode, setCurrencyCodeState] = useState<string>(DEFAULT_CURRENCY_CODE);
   const [baseRate, setBaseRate] = useState<number>(0);
   const [isBuy, setIsBuy] = useState<boolean>(true);
-  const [discountRatePercent, setDiscountRatePercent] = useState<number>(0);
+  const [discountRatePercent, setDiscountRatePercent] = useState<number | null>(null);
   const [foreignAmount, setForeignAmount] = useState<number>(0);
   const [isFetchingRate, setIsFetchingRate] = useState<boolean>(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -48,16 +53,27 @@ export function useExchangeCalculator(): UseExchangeCalculatorReturn {
     setFetchError(null);
   }
 
+  function reset(): void {
+    setCurrencyCodeState(DEFAULT_CURRENCY_CODE);
+    setBaseRate(0);
+    setIsBuy(true); // BUY
+    setDiscountRatePercent(null);
+    setForeignAmount(0);
+    setIsFetchingRate(false);
+    setFetchError(null);
+  }
+
   const result = useMemo<ExchangeCalculatorResult>(() => {
     if (baseRate <= 0 || foreignAmount <= 0) {
       return { appliedRate: 0, krwAmount: 0 };
     }
     try {
       const spec = getCurrencySpec(currencyCode);
+      // 미입력(null)은 우대율 0%와 동일 → 스프레드 전액 적용
       const appliedRate = calculateAppliedRate({
         baseRate,
         spreadRate: spec.spreadRate,
-        discountRate: discountRatePercent / 100,
+        discountRate: (discountRatePercent ?? 0) / 100,
         isBuy,
       });
       const krwAmount = calculateKrwAmount({
@@ -103,5 +119,6 @@ export function useExchangeCalculator(): UseExchangeCalculatorReturn {
     setDiscountRatePercent,
     setForeignAmount,
     fetchAndSetBaseRate,
+    reset,
   };
 }

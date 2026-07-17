@@ -47,3 +47,5 @@ export function calculateKrwAmount({
   const divisor = PER_100_CURRENCIES.includes(currencyCode) ? 100 : 1;
   return Math.round(foreignAmount * (appliedRate / divisor));
 }
+
+export { applyExchangeRate, exchangeToKRW } from './applyRate';

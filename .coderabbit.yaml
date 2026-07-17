@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+
+language: ko-KR
+
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  review_status: true
+  path_filters:
+    - "!node_modules/**"
+    - "!dist/**"
+    - "!**/*.lock"
+    - "!**/package-lock.json"
+  instructions: |
+    이 저장소는 Feature-Sliced Design(FSD)과 외환 도메인 TDD 규칙을 따릅니다.
+    코드 리뷰 시 프로젝트 루트의 `.cursor/rules`를 기준으로 검토하세요.
+    - 00-architecture.mdc: app → pages → widgets → features → entities → shared 단방향 의존만 허용
+    - 10-domain-fx.mdc: 적용환율/원화 계산 공식, Transaction 필드 계약 유지
+    - 20-ui.mdc: React 함수형 컴포넌트 + Tailwind, 레이어별 UI 책임
+    - 30-testing.mdc: entities/rate·shared/lib 순수 함수는 Vitest TDD 우선
+    슬라이스 외부 import는 index.ts 공개 API를 통하는지, shared가 entities를 참조하지 않는지 확인하세요.
+  auto_review:
+    enabled: true
+    drafts: false

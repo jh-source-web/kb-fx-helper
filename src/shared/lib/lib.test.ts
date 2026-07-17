@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { roundTo, formatKrw, parseNumericInput } from './index';
+import {
+  roundTo,
+  formatKrw,
+  parseNumericInput,
+  clampNumber,
+  hasValidRateAndAmount,
+} from './index';
 
 describe('roundTo - 부동소수점 보정 반올림', () => {
   it('일반 반올림 (올림)', () => {
@@ -65,11 +71,73 @@ describe('parseNumericInput - 문자열 → 숫자 변환', () => {
     expect(parseNumericInput('')).toBe(0);
   });
 
-  it('파싱 불가 문자열 → 0', () => {
-    expect(parseNumericInput('abc')).toBe(0);
+  it('문자·특수문자는 무시하고 숫자만 반영: "12abc34" → 1234', () => {
+    expect(parseNumericInput('12abc34')).toBe(1234);
   });
 
-  it('NaN 유발 문자열 → 0', () => {
-    expect(parseNumericInput('1,2a3')).toBe(0);
+  it('특수문자 섞인 입력: "1,3@02.2#8" → 1302.28', () => {
+    expect(parseNumericInput('1,3@02.2#8')).toBe(1302.28);
+  });
+
+  it('문자만 입력 → 0 (앱 크래시 없이 빈 값 처리)', () => {
+    expect(parseNumericInput('abc')).toBe(0);
+    expect(parseNumericInput('$$$')).toBe(0);
+  });
+
+  it('음수 부호 유지: "-10" → -10', () => {
+    expect(parseNumericInput('-10')).toBe(-10);
+  });
+
+  it('중복 소수점은 첫 번째만 유지: "12.3.4" → 12.34', () => {
+    expect(parseNumericInput('12.3.4')).toBe(12.34);
+  });
+});
+
+describe('clampNumber - 범위 제한', () => {
+  it('우대율 -10 → 0으로 clamp', () => {
+    expect(clampNumber(-10, 0, 100)).toBe(0);
+  });
+
+  it('우대율 150 → 100으로 clamp', () => {
+    expect(clampNumber(150, 0, 100)).toBe(100);
+  });
+
+  it('범위 안 값은 그대로', () => {
+    expect(clampNumber(50, 0, 100)).toBe(50);
+  });
+
+  it('경계값 0·100은 그대로', () => {
+    expect(clampNumber(0, 0, 100)).toBe(0);
+    expect(clampNumber(100, 0, 100)).toBe(100);
+  });
+
+  it('NaN → min 반환', () => {
+    expect(clampNumber(Number.NaN, 0, 100)).toBe(0);
+  });
+});
+
+describe('hasValidRateAndAmount - 빈 값·0·음수 검증', () => {
+  it('양수 환율·금액이면 true', () => {
+    expect(hasValidRateAndAmount(1540, 500)).toBe(true);
+  });
+
+  it('환율 0이면 false', () => {
+    expect(hasValidRateAndAmount(0, 500)).toBe(false);
+  });
+
+  it('금액 0이면 false', () => {
+    expect(hasValidRateAndAmount(1540, 0)).toBe(false);
+  });
+
+  it('환율 음수이면 false', () => {
+    expect(hasValidRateAndAmount(-100, 500)).toBe(false);
+  });
+
+  it('금액 음수이면 false', () => {
+    expect(hasValidRateAndAmount(1540, -1)).toBe(false);
+  });
+
+  it('둘 다 비어 있으면(0) false', () => {
+    expect(hasValidRateAndAmount(0, 0)).toBe(false);
   });
 });
