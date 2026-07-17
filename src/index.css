@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+/* Tailwind v4: .dark 클래스 기반 수동 다크모드 토글 */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  font-family: 'Pretendard', system-ui, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color-scheme: light;
+}
+
+/* html에 .dark 클래스가 붙으면 스크롤바 등 브라우저 크롬도 다크 모드로 */
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background-color: #f1f5f9; /* slate-100 */
+}
+
+html.dark body {
+  background-color: #0f172a; /* slate-900 */
+}
+
+#root {
+  min-height: 100svh;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 1.5cm 1.5cm 2cm 1.5cm;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body {
+    background-color: #fff;
+  }
+}

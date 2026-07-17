@@ -1,0 +1,84 @@
+---
+description: Vitest 단위 테스트 작성 가이드 - 외환 계산 함수 및 유틸리티 TDD 규칙
+globs: src/**/*.test.ts,src/**/*.spec.ts,src/**/*.test.tsx
+alwaysApply: false
+---
+
+# Vitest 테스트 작성 가이드
+
+## 테스트 대상 (필수)
+
+1. `entities/rate` - `calculateAppliedRate`, `calculateKrwAmount`
+2. `shared/lib` - 천 단위 포맷터, 반올림 유틸
+
+> 돈을 다루는 계산 함수는 반드시 TDD로 작성합니다.
+
+## 테스트 파일 위치
+
+```
+src/entities/rate/rate.test.ts
+src/shared/lib/formatter.test.ts
+```
+
+## 테스트 템플릿
+
+```typescript
+import { describe, it, expect } from 'vitest';
+import { calculateAppliedRate, calculateKrwAmount } from './rate';
+
+describe('외환 도메인 계산 유틸 검증', () => {
+  it('USD 현찰 매입 시 90% 우대율 계산 (Scenario 3)', () => {
+    const appliedRate = calculateAppliedRate({
+      baseRate: 1300.00,
+      spreadRate: 0.0175,
+      discountRate: 0.90,
+      isBuy: true,
+    });
+    // 마진: 0.0175 × 0.1 = 0.00175
+    // 적용환율: 1300 × 1.00175 = 1302.275 → 1302.28
+    expect(appliedRate).toBe(1302.28);
+
+    const krwAmount = calculateKrwAmount({
+      foreignAmount: 1000,
+      appliedRate,
+      currencyCode: 'USD',
+    });
+    expect(krwAmount).toBe(1302280);
+  });
+
+  it('JPY 100엔당 고시 환율 적용 계산 (Scenario A)', () => {
+    const appliedRate = calculateAppliedRate({
+      baseRate: 900.00,
+      spreadRate: 0.0175,
+      discountRate: 0.50,
+      isBuy: true,
+    });
+    // 마진: 0.0175 × 0.5 = 0.00875
+    // 적용환율: 900 × 1.00875 = 907.875 → 907.88
+    expect(appliedRate).toBe(907.88);
+
+    const krwAmount = calculateKrwAmount({
+      foreignAmount: 10000,
+      appliedRate,
+      currencyCode: 'JPY',
+    });
+    // 10000 × (907.88 / 100) = 90788
+    expect(krwAmount).toBe(90788);
+  });
+});
+```
+
+## 테스트 작성 원칙
+
+- **순수 함수만 단위 테스트**: 사이드 이펙트(API 호출, DOM) 없는 함수 우선
+- **경계값 케이스 포함**: 0원, 소수점 경계, JPY 100엔 단위 변환
+- **테스트 설명은 시나리오 기반**: `it('JPY 50% 우대율 시 krwAmount 계산', ...)`
+- **매직 넘버에 주석**: 계산 근거를 인라인 주석으로 명시
+
+## 실행 명령
+
+```bash
+pnpm vitest run          # 단건 실행
+pnpm vitest              # watch 모드
+pnpm vitest --coverage   # 커버리지 확인
+```

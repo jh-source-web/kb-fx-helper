@@ -1,0 +1,80 @@
+---
+description: React + TailwindCSS UI 컴포넌트 작성 규칙 (widgets, features, shared/ui)
+globs: src/**/*.tsx,src/**/*.css
+alwaysApply: false
+---
+
+# UI 컴포넌트 작성 규칙
+
+## 기술 스택
+
+- **React 19** 함수형 컴포넌트만 사용 (클래스 컴포넌트 금지)
+- **TypeScript** - 모든 props에 인터페이스 명시
+- **TailwindCSS** - 인라인 클래스 사용, 별도 CSS 파일 최소화
+
+## 컴포넌트 구조
+
+```tsx
+// ✅ 올바른 구조
+interface ExchangePanelProps {
+  onSubmit: (data: TransactionInput) => void;
+}
+
+export function ExchangePanel({ onSubmit }: ExchangePanelProps) {
+  return (
+    <section className="rounded-2xl bg-white p-6 shadow-md">
+      {/* ... */}
+    </section>
+  );
+}
+```
+
+## 레이어별 컴포넌트 책임
+
+| 레이어 | 역할 | 예시 |
+|--------|------|------|
+| `shared/ui` | 기초 디자인 시스템 컴포넌트 (상태 없음) | Button, Input, Badge |
+| `features/` | 사용자 인터랙션 연결, 폼 상태 관리 | CalculateForm, SearchField |
+| `widgets/` | 독립 UI 블록, features 조합 | ExchangePanel, TransactionHistoryPanel |
+| `pages/` | 라우트 화면, widgets 배치 | DashboardPage |
+
+## shared/ui 컴포넌트 작성 원칙
+
+```tsx
+// ✅ 상태 없는 순수 UI 컴포넌트
+interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: 'primary' | 'secondary';
+}
+
+export function Button({ variant = 'primary', className, ...props }: ButtonProps) {
+  return (
+    <button
+      className={`rounded-lg px-4 py-2 font-semibold ${
+        variant === 'primary' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'
+      } ${className}`}
+      {...props}
+    />
+  );
+}
+```
+
+## ❌ 금지 패턴
+
+```tsx
+// 클래스 컴포넌트 금지
+class MyComponent extends React.Component { ... }
+
+// shared/ui에서 비즈니스 로직 포함 금지
+export function Button() {
+  const rate = useExchangeRate(); // ❌ 도메인 로직
+}
+
+// any 타입 사용 금지
+const handleChange = (e: any) => { ... }
+```
+
+## 상태 관리
+
+- 컴포넌트 로컬 상태: `useState`
+- 복잡한 폼 상태: `useReducer` 또는 커스텀 훅으로 분리
+- 전역 상태: `app/providers/` 내에서 Context 또는 외부 라이브러리 사용

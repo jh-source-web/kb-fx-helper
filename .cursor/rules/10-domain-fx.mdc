@@ -1,0 +1,77 @@
+---
+description: 외환 도메인 계산 규칙 - entities/rate, entities/currency, shared/lib 작성 기준
+globs: src/entities/**/*.ts,src/shared/lib/**/*.ts,src/shared/config/**/*.ts
+alwaysApply: false
+---
+
+# 외환 도메인 계산 규칙
+
+## Transaction 인터페이스 (변경 금지)
+
+```typescript
+export interface Transaction {
+  id: string;            // UUID
+  clientName: string;
+  currencyCode: string;  // 'USD' | 'JPY' | 'EUR' | 'CNY' 등
+  foreignAmount: number;
+  appliedRate: number;   // 소수점 둘째 자리 반올림
+  krwAmount: number;     // 원화 정수 반올림
+  isBuy: boolean;        // true: 현찰 살 때, false: 현찰 팔 때
+  memo?: string;
+  createdAt: string;     // ISO 8601
+}
+```
+
+## 환율 계산 공식
+
+### calculateAppliedRate
+```
+마진 = spreadRate × (1 - discountRate)
+적용환율 = baseRate × (1 + 마진)   // 살 때(isBuy=true)
+적용환율 = baseRate × (1 - 마진)   // 팔 때(isBuy=false)
+→ 소수점 둘째 자리에서 반올림
+```
+
+### calculateKrwAmount
+```
+USD/EUR/CNY: krwAmount = round(foreignAmount × appliedRate)
+JPY:         krwAmount = round(foreignAmount × appliedRate / 100)
+→ 원화는 정수 반올림
+```
+
+## ✅ 구현 예시
+
+```typescript
+export function calculateAppliedRate({
+  baseRate, spreadRate, discountRate, isBuy
+}: RateInput): number {
+  const margin = spreadRate * (1 - discountRate);
+  const raw = isBuy ? baseRate * (1 + margin) : baseRate * (1 - margin);
+  return Math.round(raw * 100) / 100;
+}
+
+export function calculateKrwAmount({
+  foreignAmount, appliedRate, currencyCode
+}: KrwInput): number {
+  const divisor = currencyCode === 'JPY' ? 100 : 1;
+  return Math.round(foreignAmount * appliedRate / divisor);
+}
+```
+
+## shared/config - 스프레드 상수
+
+```typescript
+// shared/config/spread.ts
+export const SPREAD_RATES: Record<string, number> = {
+  USD: 0.0175,
+  JPY: 0.0175,
+  EUR: 0.0175,
+  CNY: 0.0175,
+};
+```
+
+## shared/lib - 포맷팅 유틸
+
+- 천 단위 쉼표: `toLocaleString('ko-KR')` 또는 커스텀 포맷터
+- 금액은 항상 `number` 타입으로 계산 후 표시 시에만 문자열 변환
+- **부동소수점 오차 방지**: 곱셈 후 `Math.round()` 적용 필수
